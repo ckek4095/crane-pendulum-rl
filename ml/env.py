@@ -1,15 +1,3 @@
-"""Среда Gymnasium для крана. ЭТОТ ФАЙЛ ПИШЕШЬ ТЫ.
-
-Порядок работы:
-  Шаг А (сегодня) — четыре маленькие функции-«переводчика» ниже. Тесты:
-        .venv/bin/python -m pytest tests/test_ml_env_pure.py -v
-  Шаг Б — класс CraneEnv (reset / step). Нужна модель напарника (crane/), тесты:
-        .venv/bin/python -m pytest tests/test_ml_env.py -v
-
-Два порядка чисел — не перепутай:
-  state у напарника:  (x,      ẋ, θ, θ̇, l,      l̇)      — индексы 0..5
-  obs у нас:          (x − xT, ẋ, l − lT, l̇, θ, θ̇)
-"""
 from __future__ import annotations
 
 import numpy as np
