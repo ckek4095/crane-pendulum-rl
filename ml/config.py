@@ -1,0 +1,36 @@
+"""Все числа среды в одном месте (проверка №7 задания: никаких констант внутри функций)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class EnvConfig:
+    # кран
+    cart_mass: float = 5000.0          # кг
+    gravity: float = 9.81              # м/с²
+    f_max: float = 20000.0             # Н, предел силы привода тележки
+    v_max: float = 2.5                 # м/с, предел скорости тележки
+    hoist_acc_max: float = 0.5         # м/с², предел ускорения лебёдки
+    hoist_speed_max: float = 1.0       # м/с, предел скорости лебёдки
+    l_min: float = 5.0                 # м
+    l_max: float = 25.0                # м
+
+    # время
+    control_dt: float = 0.05           # с: регулятор решает 20 раз в секунду
+    sim_dt: float = 0.01               # с: шаг интегратора (5 подшагов на одно решение)
+    episode_time: float = 40.0         # с
+    integrator: str = 'rk4'            # 'rk4' или 'euler'
+    force_delay: float = 0.0           # с: запаздывание привода (испытание «ошибка модели»)
+
+    # ветер
+    wind_area: float = 15.7            # м²
+    wind_cd: float = 1.2
+    air_density: float = 1.2           # кг/м³
+    gust_quiet_time: float = 10.0      # с: порыв обязан стихнуть за столько до конца эпизода
+
+    # наблюдение и награда
+    obs_scale: tuple[float, ...] = (40.0, 2.5, 20.0, 1.0, 0.1, 0.1)   # (Δx, ẋ, Δl, l̇, θ, θ̇)
+    reward_weights: tuple[float, ...] = (1.0, 0.1, 0.5, 0.1, 1.0, 0.5)
+    action_weight: float = 0.01
+    violation_penalty: float = 100.0
