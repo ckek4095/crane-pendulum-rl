@@ -17,8 +17,14 @@ import numpy as np
 from ml.config import EnvConfig
 from ml.scenarios import Scenario
 
+import gymnasium as gym
+from gymnasium import spaces
 
-# ---------------------------------------------------------------- Шаг А
+from crane.integrators import rk4_step
+from crane.model import dynamics
+from crane.params import CraneParams
+from ml.scenarios import sample_training_scenario
+from ml.wind import wind_force
 
 def obs_from_state(state: np.ndarray, scenario: Scenario) -> np.ndarray:
     """Из состояния модели — в наблюдение агента (физические единицы, СИ).
@@ -77,23 +83,66 @@ def saturate_hoist(ul: float, l_dot: float, cfg: EnvConfig) -> float:
     return ul
 
 
-# ---------------------------------------------------------------- Шаг Б (после шага А)
-#
-# class CraneEnv(gymnasium.Env):
-#     observation_space = Box(-inf, inf, (6,), float32)
-#     action_space      = Box(-1, 1, (2,), float32)
-#
-#     reset(seed=None, options=None) -> (obs_norm, info)
-#         сценарий: options['scenario'] если передан, иначе sampler(self.np_random, cfg)
-#         старт из покоя: state = (0, 0, 0, 0, l0, 0), step_count = 0
-#
-#     step(a) -> (obs_norm, reward, terminated, truncated, info)
-#         1. a → (Fx, ul) физические; ul через saturate_hoist
-#         2. round(control_dt / sim_dt) раз: state = rk4_step(rhs, t, state, sim_dt)
-#            rhs(t, s) = dynamics(s, Fx, params, hoist_acceleration=ul,
-#                                 wind_force=wind_force(gust(t)), mode='force')
-#         3. step_count += 1; t = step_count * control_dt   (не накапливать t += dt!)
-#         4. truncated = t >= episode_time
-#         5. info = {'obs_phys', 'state', 't', 'violation': None}
-#
-# Подробности и тесты — в плане, задача 3. Награду и штрафы делаем в задаче 4.
+class CraneEnv(gym.Env):
+    def __init__(self, cfg=EnvConfig(), sampler=sample_training_scenario):
+        self.cfg = cfg
+        self.sampler = sampler
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(6,), dtype=np.float32)
+        self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        # TODO 1: self.scenario = из options['scenario'], если он передан,
+        #         иначе self.sampler(self.np_random, self.cfg)
+        if options is not None and 'scenario' in options:
+            self.scenario = options['scenario']
+        else:
+            self.scenario = self.sampler(self.np_random, self.cfg)
+
+        # TODO 2: self.params = CraneParams(cart_mass=..., load_mass=..., length=..., gravity=...)
+        #         (масса груза и длина — из сценария, остальное — из cfg)
+        self.params = CraneParams(cart_mass=self.cfg.cart_mass, load_mass=self.scenario.mass, length=self.scenario.l0, gravity=self.cfg.gravity)
+
+        # TODO 3: self.state = покой: x=0, всё по нулям, кроме длины троса l0
+        #         self.step_count = 0
+        self.state = np.array([0,0,0,0, self.scenario.l0, 0], dtype=float)
+        self.step_count = 0
+        return self._observe()
+
+    def step(self, action):
+        cfg = self.cfg
+        # TODO 4: action → Fx, ul;  ul ещё через saturate_hoist (текущая l̇ лежит в self.state[5])
+        Fx, ul = to_physical_action(action, cfg)
+        ul = saturate_hoist(ul, self.state[5], cfg)
+
+        # TODO 5: def rhs(t, s): ... — внутри dynamics(...) и сила ветра
+        #         (если self.scenario.gust is None — ветра нет, сила 0)
+
+        def rhs(t,s):
+            gust = self.scenario.gust
+            speed = 0.0 if gust is None else gust(t)
+            Fw = wind_force(speed, cfg.wind_area, cfg.wind_cd, cfg.air_density)
+            return dynamics(s, Fx, self.params, hoist_acceleration=ul, wind_force=Fw, mode='force')
+        # TODO 6: цикл подшагов; время подшага i = t0 + i·sim_dt, где t0 = step_count·control_dt
+
+        n = round(cfg.control_dt / cfg.sim_dt)
+        t0 = self.step_count * cfg.control_dt
+
+        for i in range(n):
+            self.state = rk4_step(rhs, t0+ i * cfg.sim_dt, self.state, cfg.sim_dt)
+        # TODO 7: self.step_count += 1;  truncated = (время ≥ episode_time)
+        self.step_count += 1
+        truncated = self.step_count * cfg.control_dt >= cfg.episode_time
+
+        obs, info = self._observe()
+        return obs, 0.0, False, truncated, info
+
+    def _observe(self):
+        # TODO 8: общий кусок для reset и step. Вернуть (obs_norm, info), где
+        #         info = {'obs_phys': ..., 'state': ..., 't': ..., 'violation': None}
+
+        obs_phys = obs_from_state(self.state, self.scenario)
+        t = self.step_count * self.cfg.control_dt
+        obs_norm = normalize_obs(obs_phys, self.cfg)
+        info = {'obs_phys': obs_phys, 'state': self.state, 't': t, 'violation': None}
+        return obs_norm, info
