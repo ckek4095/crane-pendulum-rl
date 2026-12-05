@@ -42,6 +42,16 @@ def normalize_obs(obs_phys: np.ndarray, cfg: EnvConfig) -> np.ndarray:
 
     return obs_phys
 
+def reward(obs, a, cfg):
+    # 1. веса из cfg превратить в numpy-массив
+    # 2. штраф состояния: сумма (вес * obs в квадрате)
+    # 3. штраф действия: action_weight * сумма (a в квадрате)
+    # 4. вернуть -control_dt * (2 + 3), приведя к float
+
+    state_penalty = np.sum(np.asarray(cfg.reward_weights) * (obs**2))
+    action_penalty = cfg.action_weight * np.sum(a ** 2)
+    return float(-cfg.control_dt * (state_penalty + action_penalty))
+
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:
     """Действие нейросети (два числа в [-1, 1]) → (Fx в Н, ul в м/с²).
@@ -113,7 +123,8 @@ class CraneEnv(gym.Env):
         truncated = self.step_count * cfg.control_dt >= cfg.episode_time
 
         obs, info = self._observe()
-        return obs, 0.0, False, truncated, info
+        r = reward(obs, np.clip(action, -1, 1), cfg)
+        return obs, r, False, truncated, info
 
     def _observe(self):
         obs_phys = obs_from_state(self.state, self.scenario)
