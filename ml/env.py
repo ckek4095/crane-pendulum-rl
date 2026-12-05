@@ -10,6 +10,7 @@ from gymnasium import spaces
 
 from crane.integrators import rk4_step
 from crane.model import dynamics
+from crane.model import InadmissibleMotion
 from crane.params import CraneParams
 from ml.scenarios import sample_training_scenario
 from ml.wind import wind_force
@@ -116,15 +117,31 @@ class CraneEnv(gym.Env):
         n = round(cfg.control_dt / cfg.sim_dt)
         t0 = self.step_count * cfg.control_dt
 
-        for i in range(n):
-            self.state = rk4_step(rhs, t0+ i * cfg.sim_dt, self.state, cfg.sim_dt)
+        violation = None
+
+        try:
+            for i in range(n):
+                self.state = rk4_step(rhs, t0+ i * cfg.sim_dt, self.state, cfg.sim_dt)
+        except InadmissibleMotion as e:
+            violation = 'model: ' + str(e)
+
+        if violation is None:
+            if abs(self.state[1]) > self.cfg.v_max:
+                violation = 'cart speed'
+            elif self.state[4] < self.cfg.l_min or self.state[4] > self.cfg.l_max:
+                violation = 'cable length'
+
+        terminated = violation is not None
 
         self.step_count += 1
         truncated = self.step_count * cfg.control_dt >= cfg.episode_time
 
         obs, info = self._observe()
         r = reward(obs, np.clip(action, -1, 1), cfg)
-        return obs, r, False, truncated, info
+        if terminated:
+            r = r - self.cfg.violation_penalty
+        info['violation'] = violation
+        return obs, r, terminated, truncated, info
 
     def _observe(self):
         obs_phys = obs_from_state(self.state, self.scenario)
