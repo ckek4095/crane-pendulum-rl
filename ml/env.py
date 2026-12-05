@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+from collections import deque
 
 from ml.config import EnvConfig
 from ml.scenarios import Scenario
@@ -96,6 +97,8 @@ class CraneEnv(gym.Env):
             self.scenario = options['scenario']
         else:
             self.scenario = self.sampler(self.np_random, self.cfg)
+        k = round(self.cfg.force_delay / self.cfg.control_dt)
+        self.force_queue = deque([0.0]) * k
 
         self.params = CraneParams(cart_mass=self.cfg.cart_mass, load_mass=self.scenario.mass, length=self.scenario.l0, gravity=self.cfg.gravity)
 
@@ -105,7 +108,10 @@ class CraneEnv(gym.Env):
 
     def step(self, action):
         cfg = self.cfg
+        q = self.force_queue
         Fx, ul = to_physical_action(action, cfg)
+        q.append(Fx)
+        Fx = q.popleft()
         ul = saturate_hoist(ul, self.state[5], cfg)
 
         def rhs(t,s):
