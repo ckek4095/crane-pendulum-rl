@@ -10,6 +10,7 @@ import gymnasium as gym
 from gymnasium import spaces
 
 from crane.integrators import rk4_step
+from crane.integrators import euler_step
 from crane.model import dynamics
 from crane.model import InadmissibleMotion
 from crane.params import CraneParams
@@ -86,6 +87,13 @@ def saturate_hoist(ul: float, l_dot: float, cfg: EnvConfig) -> float:
 class CraneEnv(gym.Env):
     def __init__(self, cfg=EnvConfig(), sampler=sample_training_scenario):
         self.cfg = cfg
+        if cfg.integrator == "rk4":
+            self._integrate = rk4_step
+        elif cfg.integrator == "euler":
+            self._integrate = euler_step
+        else:
+            raise ValueError(f"unknown integrator: {cfg.integrator!r}")
+
         self.sampler = sampler
         self.observation_space = spaces.Box(-np.inf, np.inf, shape=(6,), dtype=np.float32)
         self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
@@ -127,7 +135,7 @@ class CraneEnv(gym.Env):
 
         try:
             for i in range(n):
-                self.state = rk4_step(rhs, t0+ i * cfg.sim_dt, self.state, cfg.sim_dt)
+                self.state = self._integrate(rhs, t0+ i * cfg.sim_dt, self.state, cfg.sim_dt)
         except InadmissibleMotion as e:
             violation = 'model: ' + str(e)
 
