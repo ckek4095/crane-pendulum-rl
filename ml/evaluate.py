@@ -136,8 +136,7 @@ def run_episode(controller: Controller, scenario: Scenario, cfg: EnvConfig = Env
     )
 
 
-def evaluate(controller: Controller, scenarios: Iterable[Scenario],
-             cfg: EnvConfig = EnvConfig()) -> list[EpisodeResult]:
+def evaluate(controller: Controller, scenarios: Iterable[Scenario], cfg: EnvConfig = EnvConfig()) -> list[EpisodeResult]:
     return [run_episode(controller, s, cfg) for s in scenarios]
 
 

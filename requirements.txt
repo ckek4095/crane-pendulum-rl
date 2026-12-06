@@ -2,3 +2,6 @@ numpy
 scipy
 matplotlib
 pytest
+gymnasium>=1.4
+stable-baselines3>=2.9
+torch>=2.5
