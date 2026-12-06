@@ -12,13 +12,13 @@ from ml.config import EnvConfig
 from ml.env import CraneEnv
 
 
-def train(cfg, seed, timesteps, out_dir, n_envs=8):
+def train(cfg, seed, timesteps, out_dir, n_envs=8, log_std_init=0.0):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     env = make_vec_env(CraneEnv, n_envs=n_envs, seed=seed, env_kwargs={'cfg': cfg})
 
-    model = PPO('MlpPolicy', env, policy_kwargs=dict(net_arch=dict(pi=[64, 64], vf=[64, 64])),
+    model = PPO('MlpPolicy', env, policy_kwargs=dict(net_arch=dict(pi=[64, 64], vf=[64, 64]), log_std_init=log_std_init),
                 n_steps=2048, batch_size=256, gamma=0.995, seed=seed, verbose=1, device='cpu')
 
     model.set_logger(configure(str(out_dir), ['stdout', 'csv']))
@@ -29,7 +29,7 @@ def train(cfg, seed, timesteps, out_dir, n_envs=8):
     model.save(out_dir / 'model.zip')
 
     meta = {
-        'seed': seed, 'timesteps': timesteps, 'integrator': cfg.integrator, 'sim_dt': cfg.sim_dt, 'train_seconds': seconds,
+        'seed': seed, 'timesteps': timesteps, 'integrator': cfg.integrator, 'sim_dt': cfg.sim_dt, 'train_seconds': seconds, 'log_std_init': log_std_init,
         'cfg': dataclasses.asdict(cfg),  # ВЕСЬ конфиг: веса награды, штраф, пределы…
     }
     (out_dir / 'meta.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False))
@@ -48,13 +48,16 @@ def main(argv=None):
     p.add_argument('--reward-abs-weights', nargs=6, type=float, default=EnvConfig().reward_abs_weights)
     p.add_argument('--action-weight', type=float, default=EnvConfig().action_weight)
     p.add_argument('--violation-penalty', type=float, default=EnvConfig().violation_penalty)
+    p.add_argument('--random-start-prob', type=float, default=EnvConfig().random_start_prob)
+    p.add_argument('--log-std-init', type=float, default=0.0)
+
 
 
     args = p.parse_args(argv)
     cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt, reward_weights=tuple(args.reward_weights), reward_abs_weights=tuple(args.reward_abs_weights),
-                    action_weight=args.action_weight, violation_penalty=args.violation_penalty)
+                    action_weight=args.action_weight, violation_penalty=args.violation_penalty, random_start_prob=args.random_start_prob)
 
-    train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs)
+    train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs, log_std_init=args.log_std_init)
 
 if __name__ == '__main__':
     main()

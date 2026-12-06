@@ -59,3 +59,19 @@ def test_cli_defaults_match_config(tmp_path):
     main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'd')])
     cfg = EnvConfig.from_dict(json.loads((tmp_path / 'd' / 'meta.json').read_text())['cfg'])
     assert cfg == EnvConfig()                      # без флагов — ровно конфиг по умолчанию
+
+
+def test_cli_random_start_and_exploration_noise(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'n'),
+          '--random-start-prob', '0.5', '--log-std-init', '-1'])
+    meta = json.loads((tmp_path / 'n' / 'meta.json').read_text())
+    assert meta['cfg']['random_start_prob'] == 0.5
+    assert meta['log_std_init'] == -1.0
+    model = PPO.load(tmp_path / 'n' / 'model.zip', device='cpu')
+    std = model.policy.log_std.exp().detach().numpy()
+    assert np.all(std < 0.5)                                  # шум ≈ e⁻¹ ≈ 0.37, а не 1
+
+
+def test_log_std_init_default_is_zero(tmp_path):
+    out = train(EnvConfig(), seed=0, timesteps=2048, out_dir=tmp_path, n_envs=1)
+    assert json.loads((out / 'meta.json').read_text())['log_std_init'] == 0.0

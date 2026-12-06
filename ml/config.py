@@ -22,6 +22,7 @@ class EnvConfig:
     episode_time: float = 40.0         # с
     integrator: str = 'rk4'            # 'rk4' или 'euler'
     force_delay: float = 0.0           # с: запаздывание привода (испытание «ошибка модели»)
+    random_start_prob: float = 0.0     # доля обучающих эпизодов со случайным стартом (см. scenarios.py)
 
     # ветер
     wind_area: float = 15.7            # м²

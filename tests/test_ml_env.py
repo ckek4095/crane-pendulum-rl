@@ -90,3 +90,18 @@ def test_episode_truncates_by_time():
 def test_gymnasium_api():
     from gymnasium.utils.env_checker import check_env
     check_env(CraneEnv(EnvConfig()), skip_render_check=True)
+
+
+def test_reset_uses_scenario_start_state():
+    s = Scenario(mass=8000.0, x_target=20.0, l0=12.0, l_target=10.0, gust=None,
+                 x0=25.0, v0=-1.0, theta0=0.05, omega0=-0.02)
+    env = CraneEnv(EnvConfig())
+    _, info = env.reset(seed=0, options={'scenario': s})
+    np.testing.assert_allclose(info['state'], [25.0, -1.0, 0.05, -0.02, 12.0, 0.0])
+    np.testing.assert_allclose(info['obs_phys'], [5.0, -1.0, 2.0, 0.0, 0.05, -0.02])
+
+
+def test_training_env_with_random_start():
+    env = CraneEnv(EnvConfig(random_start_prob=1.0))
+    _, info = env.reset(seed=0)
+    assert info['state'][1] != 0 and info['state'][2] != 0    # стартовали в движении и с качанием

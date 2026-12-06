@@ -108,7 +108,7 @@ class CraneEnv(gym.Env):
 
         self.params = CraneParams(cart_mass=self.cfg.cart_mass, load_mass=self.scenario.mass, length=self.scenario.l0, gravity=self.cfg.gravity)
 
-        self.state = np.array([0,0,0,0, self.scenario.l0, 0], dtype=float)
+        self.state = np.array([self.scenario.x0, self.scenario.v0, self.scenario.theta0, self.scenario.omega0, self.scenario.l0, 0], dtype=float)
         self.step_count = 0
         return self._observe()
 

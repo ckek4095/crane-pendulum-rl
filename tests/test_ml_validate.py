@@ -38,3 +38,12 @@ def test_cli(model_dir, tmp_path, capsys):
     main([str(model_dir), '--n', '2', '--no-pd', '--csv', str(tmp_path / 'log.csv')])
     out = capsys.readouterr().out
     assert 'tryX' in out and 'seed 1000–1001' in out and (tmp_path / 'log.csv').exists()
+
+
+def test_csv_upgrades_old_header(model_dir, tmp_path):
+    path = tmp_path / 'old.csv'
+    path.write_text('name,success_rate\ntry0,0\n', encoding='utf-8')     # журнал старого формата
+    save_csv(validate([model_dir], seeds=range(1000, 1001), with_pd=False), path)
+    data = list(csv.DictReader(path.open(encoding='utf-8')))
+    assert list(data[0]) == list(COLUMNS)
+    assert [d['name'] for d in data] == ['try0', 'tryX'] and data[0]['success_rate'] == '0'
