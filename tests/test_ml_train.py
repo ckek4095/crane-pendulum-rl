@@ -42,3 +42,20 @@ def test_cli(tmp_path):
           '--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'cli')])
     meta = json.loads((tmp_path / 'cli' / 'meta.json').read_text())
     assert meta['seed'] == 1 and meta['integrator'] == 'euler' and meta['sim_dt'] == 0.05
+
+
+def test_cli_reward_flags(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'r'),
+          '--reward-weights', '3', '0.1', '1', '0.1', '1', '0.5',
+          '--reward-abs-weights', '1', '0', '0.5', '0', '0', '0',
+          '--action-weight', '0.02', '--violation-penalty', '200'])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 'r' / 'meta.json').read_text())['cfg'])
+    assert cfg.reward_weights == (3.0, 0.1, 1.0, 0.1, 1.0, 0.5)
+    assert cfg.reward_abs_weights == (1.0, 0.0, 0.5, 0.0, 0.0, 0.0)
+    assert cfg.action_weight == 0.02 and cfg.violation_penalty == 200.0
+
+
+def test_cli_defaults_match_config(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'd')])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 'd' / 'meta.json').read_text())['cfg'])
+    assert cfg == EnvConfig()                      # без флагов — ровно конфиг по умолчанию

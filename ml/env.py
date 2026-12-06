@@ -46,14 +46,12 @@ def normalize_obs(obs_phys: np.ndarray, cfg: EnvConfig) -> np.ndarray:
     return obs_phys
 
 def reward(obs, a, cfg):
-    # 1. веса из cfg превратить в numpy-массив
-    # 2. штраф состояния: сумма (вес * obs в квадрате)
-    # 3. штраф действия: action_weight * сумма (a в квадрате)
-    # 4. вернуть -control_dt * (2 + 3), приведя к float
+    """−dt · (Σ w·obs² + Σ u·|obs| + w_a·‖a‖²): штраф за отклонение от цели и за усилие."""
 
     state_penalty = np.sum(np.asarray(cfg.reward_weights) * (obs**2))
+    abs_penalty = np.sum(np.asarray(cfg.reward_abs_weights) * np.abs(obs))
     action_penalty = cfg.action_weight * np.sum(a ** 2)
-    return float(-cfg.control_dt * (state_penalty + action_penalty))
+    return float(-cfg.control_dt * (state_penalty + abs_penalty + action_penalty))
 
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:

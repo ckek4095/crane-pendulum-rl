@@ -44,8 +44,15 @@ def main(argv=None):
     p.add_argument('--timesteps', type=int, default=1_000_000)
     p.add_argument('--n-envs', type=int, default=8)
     p.add_argument('--out', required=True)
+    p.add_argument('--reward-weights', nargs=6, type=float, default=EnvConfig().reward_weights)
+    p.add_argument('--reward-abs-weights', nargs=6, type=float, default=EnvConfig().reward_abs_weights)
+    p.add_argument('--action-weight', type=float, default=EnvConfig().action_weight)
+    p.add_argument('--violation-penalty', type=float, default=EnvConfig().violation_penalty)
+
+
     args = p.parse_args(argv)
-    cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt)
+    cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt, reward_weights=tuple(args.reward_weights), reward_abs_weights=tuple(args.reward_abs_weights),
+                    action_weight=args.action_weight, violation_penalty=args.violation_penalty)
 
     train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs)
 

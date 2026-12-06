@@ -23,6 +23,20 @@ def test_reward_formula():
     assert reward(obs, a, cfg) == pytest.approx(expected)
 
 
+def test_reward_abs_term():
+    cfg = EnvConfig(reward_abs_weights=(0.5, 0, 0.2, 0, 0, 0))
+    obs, a = np.array([-0.2, 0, 0.1, 0, 0, 0]), np.zeros(2)
+    expected = -cfg.control_dt * (1.0 * 0.04 + 0.5 * 0.01      # квадратичная часть, как раньше
+                                  + 0.5 * 0.2 + 0.2 * 0.1)      # новая часть: веса × |obs|
+    assert reward(obs, a, cfg) == pytest.approx(expected)
+
+
+def test_reward_abs_term_is_off_by_default():
+    obs = np.array([-0.2, 0, 0.1, 0, 0, 0])
+    with_zero = EnvConfig(reward_abs_weights=(0.0,) * 6)
+    assert reward(obs, np.zeros(2), EnvConfig()) == reward(obs, np.zeros(2), with_zero)
+
+
 def test_reward_is_negative_away_from_target():
     env = CraneEnv(EnvConfig())
     env.reset(seed=0, options={'scenario': Scenario(1e4, 20.0, 10.0, 10.0, None)})

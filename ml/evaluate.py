@@ -158,6 +158,7 @@ def summarize(results: list[EpisodeResult]) -> dict:
         'settle_median': float(np.median(settle)) if settle.size else nan,
         'settle_p90': float(np.percentile(settle, 90)) if settle.size else nan,
         'sway_mean_deg': float(np.degrees(sway.mean())) if sway.size else nan,
+        'pos_err_median': float(np.median([r.final_pos_error for r in results])),
         'return_mean': float(np.mean([r.episode_return for r in results])),
         'violations': dict(Counter(r.violation for r in results if r.violation)),
     }

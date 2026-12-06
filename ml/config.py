@@ -32,6 +32,7 @@ class EnvConfig:
     # наблюдение и награда
     obs_scale: tuple[float, ...] = (40.0, 2.5, 20.0, 1.0, 0.1, 0.1)   # (Δx, ẋ, Δl, l̇, θ, θ̇)
     reward_weights: tuple[float, ...] = (1.0, 0.1, 0.5, 0.1, 1.0, 0.5)
+    reward_abs_weights: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)  # веса при |obs|: тяга к цели и вблизи неё
     action_weight: float = 0.01
     violation_penalty: float = 100.0
 
