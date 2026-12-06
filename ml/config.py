@@ -34,3 +34,12 @@ class EnvConfig:
     reward_weights: tuple[float, ...] = (1.0, 0.1, 0.5, 0.1, 1.0, 0.5)
     action_weight: float = 0.01
     violation_penalty: float = 100.0
+
+    @classmethod
+    def from_dict(cls, d: dict) -> EnvConfig:
+        """Обратно к dataclasses.asdict после JSON: списки снова становятся кортежами.
+
+        JSON не знает кортежей и сохраняет (40.0, 2.5, …) как список [40.0, 2.5, …];
+        без обратного перевода конфиг из meta.json не был бы равен исходному.
+        """
+        return cls(**{k: tuple(v) if isinstance(v, list) else v for k, v in d.items()})
