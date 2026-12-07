@@ -71,10 +71,12 @@ class PDAdapter:
 
 # ---------------------------------------------------------------- метрики
 
-def settling_time(t, obs, pos_tol: float = 0.1, theta_tol: float = np.deg2rad(0.5)) -> float:
+def settling_time(t, obs, pos_tol: float = EnvConfig.goal_pos_tol,
+                  theta_tol: float = EnvConfig.goal_theta_tol) -> float:
     """Первый момент, начиная с которого ДО КОНЦА |x − x_T| < pos_tol и |θ| < theta_tol.
 
     nan, если в конце эпизода условие не выполнено (так и не успокоился).
+    Допуски по умолчанию — из EnvConfig, те же, что у бонуса за удержание у цели.
     """
     t, obs = np.asarray(t), np.asarray(obs)
     ok = (np.abs(obs[:, 0]) < pos_tol) & (np.abs(obs[:, 4]) < theta_tol)

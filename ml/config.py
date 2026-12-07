@@ -1,6 +1,7 @@
 """Все числа среды в одном месте (проверка №7 задания: никаких констант внутри функций)."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -36,6 +37,11 @@ class EnvConfig:
     reward_abs_weights: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)  # веса при |obs|: тяга к цели и вблизи неё
     action_weight: float = 0.01
     violation_penalty: float = 100.0
+    # бонус за удержание у цели: +goal_bonus в секунду, пока |x − x_T| < goal_pos_tol и |θ| < goal_theta_tol.
+    # Допуски — те же, что в критерии успеха (evaluate.settling_time): награда поощряет ровно «успех».
+    goal_bonus: float = 0.0
+    goal_pos_tol: float = 0.1                    # м
+    goal_theta_tol: float = math.radians(0.5)    # рад (0.5°)
 
     @classmethod
     def from_dict(cls, d: dict) -> EnvConfig:

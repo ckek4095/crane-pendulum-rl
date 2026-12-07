@@ -21,7 +21,7 @@ from ml.config import EnvConfig
 from ml.evaluate import PDAdapter, VALIDATION_SEEDS, evaluate, make_scenarios, summarize
 
 COLUMNS = ('name', 'timesteps', 'reward_weights', 'reward_abs_weights', 'action_weight',
-           'violation_penalty', 'random_start_prob', 'log_std_init', 'learning_rate', 'success_rate', 'settle_median', 'settle_p90', 'sway_mean_deg',
+           'violation_penalty', 'goal_bonus', 'random_start_prob', 'log_std_init', 'learning_rate', 'success_rate', 'settle_median', 'settle_p90', 'sway_mean_deg',
            'pos_err_median', 'return_mean', 'violations')
 
 
@@ -53,6 +53,7 @@ def validate(model_dirs, kind: str = 'nominal', seeds=VALIDATION_SEEDS, with_pd:
                'reward_abs_weights': train_cfg.get('reward_abs_weights', [0.0] * 6),
                'action_weight': train_cfg['action_weight'],
                'violation_penalty': train_cfg['violation_penalty'],
+               'goal_bonus': train_cfg.get('goal_bonus', 0.0),
                'random_start_prob': train_cfg.get('random_start_prob', 0.0),
                'log_std_init': meta.get('log_std_init', 0.0),
                'learning_rate': meta.get('learning_rate', 3e-4)}           # 3e-4 — по умолчанию в SB3
@@ -69,6 +70,7 @@ LABELS = {
     'reward_abs_weights': 'веса штрафа за МОДУЛЬ отклонения (6 чисел, порядок ниже)',
     'action_weight': 'вес штрафа за величину команды',
     'violation_penalty': 'штраф за аварию',
+    'goal_bonus': 'бонус в секунду за удержание у цели',
     'random_start_prob': 'доля обучающих эпизодов со случайным стартом',
     'log_std_init': 'начальный шум исследования σ',
     'learning_rate': 'шаг обучения (learning rate)',

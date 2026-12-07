@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 import numpy as np
@@ -47,12 +48,17 @@ def main(argv=None) -> None:
     p.add_argument('--reward-weights', nargs=6, type=float, default=base.reward_weights)
     p.add_argument('--reward-abs-weights', nargs=6, type=float, default=base.reward_abs_weights)
     p.add_argument('--action-weight', type=float, default=base.action_weight)
+    p.add_argument('--goal-bonus', type=float, default=base.goal_bonus,
+                   help='бонус в секунду за удержание у цели (в допуске успеха)')
+    p.add_argument('--obs-scale', nargs=6, type=float, default=base.obs_scale,
+                   help='нормировка наблюдений: веса награды применяются к НОРМИРОВАННЫМ числам')
     p.add_argument('--n', type=int, default=len(VALIDATION_SEEDS))
     args = p.parse_args(argv)
 
     from ml.policy import PolicyController
     cfg = EnvConfig(reward_weights=tuple(args.reward_weights),
-                    reward_abs_weights=tuple(args.reward_abs_weights), action_weight=args.action_weight)
+                    reward_abs_weights=tuple(args.reward_abs_weights), action_weight=args.action_weight,
+                    goal_bonus=args.goal_bonus, obs_scale=tuple(args.obs_scale))
     controllers = {'ПД': PDAdapter(cfg), 'ноль': ZeroController()}
     controllers.update({Path(d).name: PolicyController(d) for d in args.models})
     seeds = range(VALIDATION_SEEDS.start, VALIDATION_SEEDS.start + args.n)
@@ -62,6 +68,9 @@ def main(argv=None) -> None:
     print(f'  штраф за квадрат отклонения:  {_weights(cfg.reward_weights)}')
     print(f'  штраф за модуль отклонения:   {_weights(cfg.reward_abs_weights)}')
     print(f'  штраф за величину команды:    {cfg.action_weight:g}')
+    print(f'  бонус за удержание у цели:    {cfg.goal_bonus:g} в секунду '
+          f'(пока ошибка по x < {cfg.goal_pos_tol:g} м и угол < {math.degrees(cfg.goal_theta_tol):g}°)')
+    print(f'  нормировка наблюдений:        {_weights(cfg.obs_scale)}')
     print('  (порядок шести весов: отклонение тележки от цели, скорость тележки, отклонение длины троса,')
     print('   скорость лебёдки, угол отклонения груза, угловая скорость груза)')
     print(f'\n{len(seeds)} валидационных сценариев. Чем БОЛЬШЕ сумма наград, тем «лучше» регулятор по мнению награды.\n')

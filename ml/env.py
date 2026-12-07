@@ -53,6 +53,12 @@ def reward(obs, a, cfg):
     action_penalty = cfg.action_weight * np.sum(a ** 2)
     return float(-cfg.control_dt * (state_penalty + abs_penalty + action_penalty))
 
+def goal_bonus(obs_phys, cfg):
+    if abs(obs_phys[0]) < cfg.goal_pos_tol and abs(obs_phys[4]) < cfg.goal_theta_tol:
+        return cfg.control_dt * cfg.goal_bonus
+    else:
+        return 0.0
+
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:
     """Действие нейросети (два числа в [-1, 1]) → (Fx в Н, ul в м/с²).
@@ -149,7 +155,8 @@ class CraneEnv(gym.Env):
         truncated = self.step_count * cfg.control_dt >= cfg.episode_time
 
         obs, info = self._observe()
-        r = reward(obs, np.clip(action, -1, 1), cfg)
+        obs_phys = info['obs_phys']
+        r = reward(obs, np.clip(action, -1, 1), cfg) + goal_bonus(obs_phys, cfg)
         if terminated:
             r = r - self.cfg.violation_penalty
         info['violation'] = violation

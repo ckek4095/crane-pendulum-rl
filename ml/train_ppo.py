@@ -54,6 +54,7 @@ def main(argv=None):
     p.add_argument('--reward-abs-weights', nargs=6, type=float, default=EnvConfig().reward_abs_weights)
     p.add_argument('--action-weight', type=float, default=EnvConfig().action_weight)
     p.add_argument('--violation-penalty', type=float, default=EnvConfig().violation_penalty)
+    p.add_argument('--goal-bonus', type=float, default=EnvConfig().goal_bonus)
     p.add_argument('--random-start-prob', type=float, default=EnvConfig().random_start_prob)
     p.add_argument('--log-std-init', type=float, default=0.0)
     p.add_argument('--obs-scale', nargs=6, type=float, default=EnvConfig().obs_scale)
@@ -66,7 +67,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt, reward_weights=tuple(args.reward_weights),
                     reward_abs_weights=tuple(args.reward_abs_weights), action_weight=args.action_weight,
-                    violation_penalty=args.violation_penalty, random_start_prob=args.random_start_prob, obs_scale=args.obs_scale)
+                    violation_penalty=args.violation_penalty, random_start_prob=args.random_start_prob, obs_scale=args.obs_scale, goal_bonus=args.goal_bonus)
 
     train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs, log_std_init=args.log_std_init,
           learning_rate=args.learning_rate, eval_every=args.eval_every)

@@ -107,3 +107,9 @@ def test_cli_learning_rate_and_eval_every(tmp_path):
     assert meta['learning_rate'] == 1e-4
     assert PPO.load(tmp_path / 'lr' / 'model.zip', device='cpu').learning_rate == 1e-4
     assert (tmp_path / 'lr' / 'best' / 'model.zip').exists()
+
+
+def test_cli_goal_bonus(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'g'), '--goal-bonus', '1'])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 'g' / 'meta.json').read_text())['cfg'])
+    assert cfg.goal_bonus == 1.0

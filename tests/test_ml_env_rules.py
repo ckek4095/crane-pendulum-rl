@@ -131,3 +131,71 @@ def test_euler_runs_and_differs():
 def test_unknown_integrator_fails_early():
     with pytest.raises(ValueError):
         CraneEnv(EnvConfig(integrator='magic'))
+
+
+# ---------------------------------------------------------------- бонус за удержание у цели
+# goal_bonus(obs_phys, cfg) — отдельная функция в ml/env.py. Ей нужны ФИЗИЧЕСКИЕ наблюдения
+# (метры и радианы), потому что допуски заданы в метрах и радианах, а reward получает нормированные.
+
+def _bonus(obs_phys, cfg):
+    from ml.env import goal_bonus                  # импорт внутри: пока функции нет, падают только эти тесты
+    return goal_bonus(np.asarray(obs_phys, dtype=float), cfg)
+
+
+def test_goal_bonus_inside_tolerance():
+    cfg = EnvConfig(goal_bonus=2.0)
+    obs = [0.05, 0.3, 2.0, 0.1, np.radians(0.3), 0.01]       # x и θ в допуске; остальное не проверяется
+    assert _bonus(obs, cfg) == pytest.approx(cfg.control_dt * 2.0)   # «в секунду» → за шаг умножить на dt
+
+
+@pytest.mark.parametrize('obs', [
+    [0.15, 0, 0, 0, 0, 0],                         # тележка дальше 0.1 м
+    [-0.15, 0, 0, 0, 0, 0],                        # с другой стороны — тоже (модуль!)
+    [0.0, 0, 0, 0, np.radians(0.6), 0],            # груз качнулся больше 0.5°
+    [0.0, 0, 0, 0, -np.radians(0.6), 0],
+])
+def test_no_goal_bonus_outside_tolerance(obs):
+    assert _bonus(obs, EnvConfig(goal_bonus=2.0)) == 0.0
+
+
+def test_goal_bonus_is_off_by_default():
+    assert _bonus(np.zeros(6), EnvConfig()) == 0.0
+
+
+def test_goal_bonus_tolerances_come_from_config():
+    obs = [0.15, 0, 0, 0, 0, 0]
+    assert _bonus(obs, EnvConfig(goal_bonus=1.0, goal_pos_tol=0.2)) > 0
+
+
+def test_step_adds_goal_bonus():
+    """Среда стоит ровно на цели: с бонусом награда за шаг больше ровно на dt·b."""
+    rs = []
+    for b in (0.0, 1.0):
+        env = CraneEnv(EnvConfig(goal_bonus=b))
+        env.reset(options={'scenario': REST})
+        rs.append(env.step(np.zeros(2))[1])
+    assert rs[1] - rs[0] == pytest.approx(EnvConfig().control_dt * 1.0)
+
+
+def test_success_criterion_uses_the_same_tolerances():
+    from ml.evaluate import settling_time
+    cfg = EnvConfig()
+    t = np.array([0.0, 1.0])
+    just_inside = np.array([[0.0] * 6, [cfg.goal_pos_tol * 0.99, 0, 0, 0, cfg.goal_theta_tol * 0.99, 0]])
+    just_outside = np.array([[0.0] * 6, [cfg.goal_pos_tol * 1.01, 0, 0, 0, 0, 0]])
+    assert np.isfinite(settling_time(t, just_inside)) and np.isnan(settling_time(t, just_outside))
+
+
+def test_step_bonus_uses_physical_observation():
+    """Тележка в 0.5 м от цели — вне допуска 0.1 м, бонуса нет.
+
+    Нормированное же наблюдение — 0.5 / 40 = 0.0125, оно «в допуске». Если передать в goal_bonus
+    нормированные числа, бонус ошибочно начислится: этот тест такое ловит.
+    """
+    s = Scenario(mass=1e4, x_target=0.5, l0=10.0, l_target=10.0, gust=None)
+    rs = []
+    for b in (0.0, 1.0):
+        env = CraneEnv(EnvConfig(goal_bonus=b))
+        env.reset(options={'scenario': s})
+        rs.append(env.step(np.zeros(2))[1])
+    assert rs[1] == rs[0]
