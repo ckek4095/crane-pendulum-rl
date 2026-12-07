@@ -74,3 +74,9 @@ def test_retraining_restarts_the_log(tmp_path):
     model.learn(total_timesteps=1024, callback=BestSnapshot(EnvConfig(), tmp_path, every=1024, seeds=[3000]))
     rows = list(csv.DictReader((tmp_path / 'snapshots.csv').open(encoding='utf-8')))
     assert len(rows) == 1 and rows[0]['timesteps'] == '1024'
+
+
+def test_console_formats_numpy_numbers():
+    from ml.console_log import _value
+    assert _value('train/approx_kl', np.float32(0.006336052)) == '0.00634'     # np.float32 — не float
+    assert _value('time/total_timesteps', np.int64(3014656)) == '3 014 656'

@@ -7,6 +7,7 @@ stable-baselines3 печатает таблицу с ключами вроде r
 """
 from __future__ import annotations
 
+import numbers
 import sys
 from pathlib import Path
 
@@ -42,7 +43,7 @@ LABELS = {
     'train/explained_variance': 'как критик предсказывает будущие награды (1 — идеально, 0 — никак)',
     'train/value_loss': 'ошибка критика (предсказание будущей суммы наград)',
     'train/policy_gradient_loss': 'ошибка актёра (того, кто выбирает действие)',
-    'train/entropy_loss': 'минус энтропия: ближе к нулю — меньше случайности в действиях',
+    'train/entropy_loss': 'минус энтропия: чем больше, тем меньше случайности в действиях',
     'train/loss': 'общая ошибка (актёр + критик + энтропия)',
 }
 
@@ -55,10 +56,10 @@ def _value(key: str, v) -> str:
     if key == 'time/time_elapsed':
         m, s = divmod(int(v), 60)
         return f'{m} мин {s:02d} с' if m else f'{s} с'
-    if isinstance(v, (int,)) or (isinstance(v, float) and v.is_integer() and abs(v) >= 1):
+    if isinstance(v, numbers.Integral) or (isinstance(v, numbers.Real) and float(v).is_integer() and abs(v) >= 1):
         return f'{int(v):,}'.replace(',', ' ')          # 3 000 000 — разряды пробелом
-    if isinstance(v, float):
-        return f'{v:.3g}'
+    if isinstance(v, numbers.Real):                     # и float, и numpy-числа (np.float32 — не float!)
+        return f'{float(v):.3g}'
     return str(v)
 
 

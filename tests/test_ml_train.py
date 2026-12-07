@@ -119,3 +119,9 @@ def test_cli_bell_bonus(tmp_path):
     main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'b'), '--bell-bonus', '1'])
     cfg = EnvConfig.from_dict(json.loads((tmp_path / 'b' / 'meta.json').read_text())['cfg'])
     assert cfg.bell_bonus == 1.0
+
+
+def test_cli_bell_len_bonus(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'bl'), '--bell-bonus', '1', '--bell-len-bonus', '1'])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 'bl' / 'meta.json').read_text())['cfg'])
+    assert cfg.bell_bonus == 1.0 and cfg.bell_len_bonus == 1.0

@@ -209,7 +209,8 @@ def test_step_bonus_uses_physical_observation():
 
 
 # ---------------------------------------------------------------- «колокол»
-# bell_bonus(obs_phys, cfg) = control_dt · bell_bonus · exp(−(Δx/w_x)² − (Δl/w_l)² − (θ/w_θ)²)
+# bell_bonus(obs_phys, cfg) = control_dt · [ bell_bonus     · exp(−(Δx/w_x)² − (θ/w_θ)²)
+#                                           + bell_len_bonus · exp(−(Δl/w_l)²) ]
 
 def _bell(obs_phys, cfg):
     from ml.env import bell_bonus
@@ -227,8 +228,6 @@ def test_bell_one_width_away_is_e_to_minus_one():
     assert _bell([cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))
     assert _bell([-cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))   # симметрично
     assert _bell([0, 0, 0, 0, cfg.bell_width_theta, 0], cfg) == pytest.approx(full * np.exp(-1))
-    assert _bell([0, 0, cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))      # трос
-    assert _bell([0, 0, -cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))
     both = [cfg.bell_width_x, 0, 0, 0, cfg.bell_width_theta, 0]
     assert _bell(both, cfg) == pytest.approx(full * np.exp(-2))                                  # показатели складываются
 
@@ -244,6 +243,27 @@ def test_bell_is_smooth_and_grows_towards_target():
     values = [_bell([x, 0, 0, 0, 0, 0], cfg) for x in (2.0, 1.0, 0.5, 0.3, 0.1, 0.0)]
     assert all(a < b for a, b in zip(values, values[1:]))       # ближе — больше, без скачков-ступенек
     assert values[0] > 0                                         # и даже в 2 м не ровно ноль
+
+
+def test_main_bell_does_not_depend_on_cable():
+    cfg = EnvConfig(bell_bonus=1.0)                    # колокол троса выключен
+    assert _bell([0, 0, 5.0, 0, 0, 0], cfg) == pytest.approx(cfg.control_dt)   # трос далеко — бонус по x полный
+
+
+def test_cable_bell_is_its_own_term():
+    cfg = EnvConfig(bell_len_bonus=2.0)                # основной колокол выключен
+    assert _bell([30.0, 0, 0, 0, 0.2, 0], cfg) == pytest.approx(cfg.control_dt * 2.0)   # тележка далеко — не важно
+    assert _bell([0, 0, cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(cfg.control_dt * 2.0 * np.exp(-1))
+    assert _bell([0, 0, -cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(cfg.control_dt * 2.0 * np.exp(-1))
+
+
+def test_two_bells_add_up():
+    cfg = EnvConfig(bell_bonus=1.0, bell_len_bonus=2.0)
+    assert _bell(np.zeros(6), cfg) == pytest.approx(cfg.control_dt * 3.0)      # на цели — оба полностью
+    only_cable = [30.0, 0, 0, 0, 0, 0]                 # x далеко: первый ≈ 0, второй полный
+    assert _bell(only_cable, cfg) == pytest.approx(cfg.control_dt * 2.0)
+    only_cart = [0, 0, 30.0, 0, 0, 0]                  # трос далеко: второй ≈ 0, первый полный
+    assert _bell(only_cart, cfg) == pytest.approx(cfg.control_dt * 1.0)
 
 
 def test_bell_is_off_by_default():

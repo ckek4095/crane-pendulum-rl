@@ -52,6 +52,8 @@ def main(argv=None) -> None:
                    help='бонус в секунду за удержание у цели (в допуске успеха)')
     p.add_argument('--bell-bonus', type=float, default=base.bell_bonus,
                    help='«колокол»: гладкий бонус в секунду, максимальный на цели')
+    p.add_argument('--bell-len-bonus', type=float, default=base.bell_len_bonus,
+                   help='колокол троса: гладкий бонус в секунду за нужную длину троса')
     p.add_argument('--obs-scale', nargs=6, type=float, default=base.obs_scale,
                    help='нормировка наблюдений: веса награды применяются к НОРМИРОВАННЫМ числам')
     p.add_argument('--n', type=int, default=len(VALIDATION_SEEDS))
@@ -60,7 +62,7 @@ def main(argv=None) -> None:
     from ml.policy import PolicyController
     cfg = EnvConfig(reward_weights=tuple(args.reward_weights),
                     reward_abs_weights=tuple(args.reward_abs_weights), action_weight=args.action_weight,
-                    goal_bonus=args.goal_bonus, bell_bonus=args.bell_bonus, obs_scale=tuple(args.obs_scale))
+                    goal_bonus=args.goal_bonus, bell_bonus=args.bell_bonus, bell_len_bonus=args.bell_len_bonus, obs_scale=tuple(args.obs_scale))
     controllers = {'ПД': PDAdapter(cfg), 'ноль': ZeroController()}
     controllers.update({Path(d).name: PolicyController(d) for d in args.models})
     seeds = range(VALIDATION_SEEDS.start, VALIDATION_SEEDS.start + args.n)
@@ -73,9 +75,9 @@ def main(argv=None) -> None:
     print(f'  бонус за удержание у цели:    {cfg.goal_bonus:g} в секунду '
           f'(пока ошибки по x < {cfg.goal_pos_tol:g} м, по тросу < {cfg.goal_len_tol:g} м '
           f'и угол < {math.degrees(cfg.goal_theta_tol):g}°)')
-    print(f'  колокол:                      {cfg.bell_bonus:g} в секунду на цели '
-          f'(ширина {cfg.bell_width_x:g} м по x, {cfg.bell_width_l:g} м по тросу, '
-          f'{math.degrees(cfg.bell_width_theta):g}° по углу)')
+    print(f'  колокол тележки и груза:      {cfg.bell_bonus:g} в секунду на цели '
+          f'(ширина {cfg.bell_width_x:g} м по x, {math.degrees(cfg.bell_width_theta):g}° по углу)')
+    print(f'  колокол троса:                {cfg.bell_len_bonus:g} в секунду на цели (ширина {cfg.bell_width_l:g} м)')
     print(f'  нормировка наблюдений:        {_weights(cfg.obs_scale)}')
     print('  (порядок шести весов: отклонение тележки от цели, скорость тележки, отклонение длины троса,')
     print('   скорость лебёдки, угол отклонения груза, угловая скорость груза)')

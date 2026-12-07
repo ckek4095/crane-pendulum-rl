@@ -60,8 +60,8 @@ def goal_bonus(obs_phys, cfg):
         return 0.0
 
 def bell_bonus(obs_phys, cfg):
-    """«Колокол»: dt · b · exp(−(Δx/w_x)² − (Δl/w_l)² − (θ/w_θ)²). Максимум на цели, плавно спадает."""
-    return cfg.control_dt * cfg.bell_bonus * np.exp(-(obs_phys[0]/cfg.bell_width_x)**2 - (obs_phys[4]/cfg.bell_width_theta)**2 - (obs_phys[2] / cfg.bell_width_l)**2)
+    """Два колокола: dt · (b · exp(−(Δx/w_x)² − (θ/w_θ)²) + b_трос · exp(−(Δl/w_l)²))."""
+    return cfg.control_dt * ((cfg.bell_bonus * np.exp(-(obs_phys[0]/cfg.bell_width_x)**2 - (obs_phys[4]/cfg.bell_width_theta)**2)) + (cfg.bell_len_bonus * np.exp(- (obs_phys[2] / cfg.bell_width_l)**2)))
 
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:
