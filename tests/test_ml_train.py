@@ -75,3 +75,35 @@ def test_cli_random_start_and_exploration_noise(tmp_path):
 def test_log_std_init_default_is_zero(tmp_path):
     out = train(EnvConfig(), seed=0, timesteps=2048, out_dir=tmp_path, n_envs=1)
     assert json.loads((out / 'meta.json').read_text())['log_std_init'] == 0.0
+
+
+def test_cli_obs_scale(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 's'),
+          '--obs-scale', '10', '2.5', '5', '1', '0.1', '0.1'])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 's' / 'meta.json').read_text())['cfg'])
+    assert cfg.obs_scale == (10.0, 2.5, 5.0, 1.0, 0.1, 0.1)
+
+
+# ---- лучший снимок и шаг обучения (задача 6, стабилизация)
+
+def test_train_keeps_best_snapshot(tmp_path):
+    out = train(EnvConfig(), seed=0, timesteps=2048, out_dir=tmp_path, n_envs=1, eval_every=1024)
+    assert (out / 'best' / 'model.zip').exists()
+    assert len((out / 'snapshots.csv').read_text().strip().splitlines()) == 1 + 2   # заголовок + 2 проверки
+    best_meta = json.loads((out / 'best' / 'meta.json').read_text())
+    assert best_meta['seed'] == 0 and best_meta['log_std_init'] == 0.0
+    assert best_meta['learning_rate'] == 3e-4
+
+
+def test_no_snapshots_when_eval_every_is_zero(tmp_path):
+    out = train(EnvConfig(), seed=0, timesteps=2048, out_dir=tmp_path, n_envs=1)    # по умолчанию 0 — выкл.
+    assert not (out / 'best').exists() and not (out / 'snapshots.csv').exists()
+
+
+def test_cli_learning_rate_and_eval_every(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'lr'),
+          '--learning-rate', '1e-4', '--eval-every', '1024'])
+    meta = json.loads((tmp_path / 'lr' / 'meta.json').read_text())
+    assert meta['learning_rate'] == 1e-4
+    assert PPO.load(tmp_path / 'lr' / 'model.zip', device='cpu').learning_rate == 1e-4
+    assert (tmp_path / 'lr' / 'best' / 'model.zip').exists()

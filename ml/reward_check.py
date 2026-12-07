@@ -33,6 +33,13 @@ def score(controllers: dict, cfg: EnvConfig, seeds=VALIDATION_SEEDS) -> dict[str
     return out
 
 
+DISPLAY = {'ПД': 'ПД (регулятор напарника)', 'ноль': 'ноль (ничего не делает)'}
+
+
+def _weights(w) -> str:
+    return ' '.join(f'{v:g}' for v in w)
+
+
 def main(argv=None) -> None:
     base = EnvConfig()
     p = argparse.ArgumentParser(description='Кого награда считает лучшим (без обучения)')
@@ -51,14 +58,21 @@ def main(argv=None) -> None:
     seeds = range(VALIDATION_SEEDS.start, VALIDATION_SEEDS.start + args.n)
     res = score(controllers, cfg, seeds)
 
-    print(f'\nВеса: w·obs² = {cfg.reward_weights}, u·|obs| = {cfg.reward_abs_weights}, w_a = {cfg.action_weight}')
-    print(f'{len(seeds)} валидационных сценариев. Чем БОЛЬШЕ награда, тем «лучше» по мнению награды.\n')
+    print('\nВеса награды, которые проверяем:')
+    print(f'  штраф за квадрат отклонения:  {_weights(cfg.reward_weights)}')
+    print(f'  штраф за модуль отклонения:   {_weights(cfg.reward_abs_weights)}')
+    print(f'  штраф за величину команды:    {cfg.action_weight:g}')
+    print('  (порядок шести весов: отклонение тележки от цели, скорость тележки, отклонение длины троса,')
+    print('   скорость лебёдки, угол отклонения груза, угловая скорость груза)')
+    print(f'\n{len(seeds)} валидационных сценариев. Чем БОЛЬШЕ сумма наград, тем «лучше» регулятор по мнению награды.\n')
+    width = max(len(DISPLAY.get(n, n)) for n in res)
     for name, r in sorted(res.items(), key=lambda kv: -kv[1]['return_mean']):
-        print(f'  {name:12s} награда {r["return_mean"]:7.1f}   (на деле успех {r["success_rate"]:.0%})')
+        print(f'  {DISPLAY.get(name, name):{width}s}   сумма наград {r["return_mean"]:7.1f}'
+              f'   (на самом деле успешных эпизодов {r["success_rate"]:.0%})')
     best = max(res, key=lambda k: res[k]['return_mean'])
-    print('\n' + ('OK: лучший по награде — ПД.' if best == 'ПД'
-                  else f'ПЛОХО: награда считает лучшим «{best}», а не ПД.'))
-
+    print('\n' + ('ХОРОШО: награда считает лучшим ПД — того, кто действительно доезжает.' if best == 'ПД'
+                  else f'ПЛОХО: награда считает лучшим «{DISPLAY.get(best, best)}», а не ПД. '
+                       'Обучение по такой награде придёт к неудачному поведению.'))
 
 if __name__ == '__main__':
     main()

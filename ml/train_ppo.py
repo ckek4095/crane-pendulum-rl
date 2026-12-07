@@ -6,31 +6,37 @@ from pathlib import Path
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.logger import configure
 
 from ml.config import EnvConfig
 from ml.env import CraneEnv
+from ml.checkpoint import BestSnapshot
+from ml.console_log import make_logger
 
 
-def train(cfg, seed, timesteps, out_dir, n_envs=8, log_std_init=0.0):
+def train(cfg, seed, timesteps, out_dir, n_envs=8, log_std_init=0.0, learning_rate=3e-4, eval_every=0):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     env = make_vec_env(CraneEnv, n_envs=n_envs, seed=seed, env_kwargs={'cfg': cfg})
 
     model = PPO('MlpPolicy', env, policy_kwargs=dict(net_arch=dict(pi=[64, 64], vf=[64, 64]), log_std_init=log_std_init),
-                n_steps=2048, batch_size=256, gamma=0.995, seed=seed, verbose=1, device='cpu')
+                n_steps=2048, batch_size=256, gamma=0.995, seed=seed, verbose=1, device='cpu', learning_rate=learning_rate)
 
-    model.set_logger(configure(str(out_dir), ['stdout', 'csv']))
+    model.set_logger(make_logger(out_dir))     # понятная таблица в консоль + progress.csv
     start = time.perf_counter()
-    model.learn(total_timesteps=timesteps)
+
+    callback = None
+    if eval_every:
+        callback = BestSnapshot(cfg, out_dir, every=eval_every, meta={'seed':seed, 'log_std_init':log_std_init, 'learning_rate':learning_rate})
+
+    model.learn(total_timesteps=timesteps, callback=callback)
     seconds = time.perf_counter() - start
 
     model.save(out_dir / 'model.zip')
 
     meta = {
         'seed': seed, 'timesteps': timesteps, 'integrator': cfg.integrator, 'sim_dt': cfg.sim_dt, 'train_seconds': seconds, 'log_std_init': log_std_init,
-        'cfg': dataclasses.asdict(cfg),  # ВЕСЬ конфиг: веса награды, штраф, пределы…
+        'learning_rate': learning_rate, 'cfg': dataclasses.asdict(cfg),  # ВЕСЬ конфиг: веса награды, штраф, пределы…
     }
     (out_dir / 'meta.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False))
 
@@ -50,14 +56,20 @@ def main(argv=None):
     p.add_argument('--violation-penalty', type=float, default=EnvConfig().violation_penalty)
     p.add_argument('--random-start-prob', type=float, default=EnvConfig().random_start_prob)
     p.add_argument('--log-std-init', type=float, default=0.0)
+    p.add_argument('--obs-scale', nargs=6, type=float, default=EnvConfig().obs_scale)
+    p.add_argument('--learning-rate', type=float, default=3e-4)
+    p.add_argument('--eval-every', type=int, default=100_000)
+
 
 
 
     args = p.parse_args(argv)
-    cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt, reward_weights=tuple(args.reward_weights), reward_abs_weights=tuple(args.reward_abs_weights),
-                    action_weight=args.action_weight, violation_penalty=args.violation_penalty, random_start_prob=args.random_start_prob)
+    cfg = EnvConfig(integrator=args.integrator, sim_dt=args.sim_dt, reward_weights=tuple(args.reward_weights),
+                    reward_abs_weights=tuple(args.reward_abs_weights), action_weight=args.action_weight,
+                    violation_penalty=args.violation_penalty, random_start_prob=args.random_start_prob, obs_scale=args.obs_scale)
 
-    train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs, log_std_init=args.log_std_init)
+    train(cfg, seed=args.seed, timesteps=args.timesteps, out_dir=args.out, n_envs=args.n_envs, log_std_init=args.log_std_init,
+          learning_rate=args.learning_rate, eval_every=args.eval_every)
 
 if __name__ == '__main__':
     main()

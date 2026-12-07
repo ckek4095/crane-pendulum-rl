@@ -7,19 +7,21 @@
 (RK4, без задержки). Своя у каждой модели только нормировка наблюдений (из её meta.json).
 Поэтому сумма наград сравнима между попытками, даже если учили с разными весами.
 Валидация — seed 1000–1049; итоговый тест (2000+) здесь не трогаем.
+Лучший снимок обучения лежит в models/tryN/best — его проверяют так же: python -m ml.validate models/tryN/best
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 from ml.config import EnvConfig
 from ml.evaluate import PDAdapter, VALIDATION_SEEDS, evaluate, make_scenarios, summarize
 
 COLUMNS = ('name', 'timesteps', 'reward_weights', 'reward_abs_weights', 'action_weight',
-           'violation_penalty', 'random_start_prob', 'log_std_init', 'success_rate', 'settle_median', 'settle_p90', 'sway_mean_deg',
+           'violation_penalty', 'random_start_prob', 'log_std_init', 'learning_rate', 'success_rate', 'settle_median', 'settle_p90', 'sway_mean_deg',
            'pos_err_median', 'return_mean', 'violations')
 
 
@@ -45,58 +47,84 @@ def validate(model_dirs, kind: str = 'nominal', seeds=VALIDATION_SEEDS, with_pd:
     for d in map(Path, model_dirs):
         meta = json.loads((d / 'meta.json').read_text())
         train_cfg = meta['cfg']
-        row = {'name': d.name, 'timesteps': meta['timesteps'],
+        name = f'{d.parent.name}/{d.name}' if d.name == 'best' else d.name   # models/try12/best → try12/best
+        row = {'name': name, 'timesteps': meta['timesteps'],
                'reward_weights': train_cfg['reward_weights'],
                'reward_abs_weights': train_cfg.get('reward_abs_weights', [0.0] * 6),
                'action_weight': train_cfg['action_weight'],
                'violation_penalty': train_cfg['violation_penalty'],
                'random_start_prob': train_cfg.get('random_start_prob', 0.0),
-               'log_std_init': meta.get('log_std_init', 0.0)}
+               'log_std_init': meta.get('log_std_init', 0.0),
+               'learning_rate': meta.get('learning_rate', 3e-4)}           # 3e-4 — по умолчанию в SB3
         row.update(summarize(evaluate(PolicyController(d), scenarios, cfg)))
         rows.append(row)
     return rows
 
 
-# короткие заголовки для терминала (в CSV остаются полные имена из COLUMNS);
-# веса — по порядку наблюдения: x−xT, ẋ, l−lT, l̇, θ, θ̇
-HEADERS = {
-    'name': 'модель', 'timesteps': 'шагов', 'reward_weights': 'w·obs²',
-    'reward_abs_weights': 'u·abs(obs)', 'action_weight': 'w_a', 'violation_penalty': 'штраф',
-    'random_start_prob': 'сл.старт', 'log_std_init': 'log σ₀',
-    'success_rate': 'успех', 'settle_median': 'T_усп мед', 'settle_p90': 'T_усп p90',
-    'sway_mean_deg': 'качка °', 'pos_err_median': 'Δx мед, м', 'return_mean': 'награда',
-    'violations': 'аварии',
+# Таблица для терминала «повёрнута»: модели — столбцы, показатели — строки. Так у каждого
+# показателя помещается полное название без сокращений. В CSV остаются имена из COLUMNS.
+LABELS = {
+    'timesteps': 'шагов обучения (у best — шаг, на котором сохранён снимок)',
+    'reward_weights': 'веса штрафа за КВАДРАТ отклонения (6 чисел, порядок ниже)',
+    'reward_abs_weights': 'веса штрафа за МОДУЛЬ отклонения (6 чисел, порядок ниже)',
+    'action_weight': 'вес штрафа за величину команды',
+    'violation_penalty': 'штраф за аварию',
+    'random_start_prob': 'доля обучающих эпизодов со случайным стартом',
+    'log_std_init': 'начальный шум исследования σ',
+    'learning_rate': 'шаг обучения (learning rate)',
+    'success_rate': 'успешных эпизодов (доехал и успокоился)',
+    'settle_median': 'время успокоения, медиана по успешным',
+    'settle_p90': 'время успокоения, за которое успокоились 90% успешных',
+    'sway_mean_deg': 'качка груза за последние 5 с, в среднем',
+    'pos_err_median': 'ошибка по x в конце эпизода, медиана',
+    'return_mean': 'средняя сумма наград (общие веса; ближе к нулю — лучше)',
+    'violations': 'аварии: причина — сколько раз',
 }
-_TEXT = {'name', 'reward_weights', 'reward_abs_weights', 'violations'}   # выравнивать влево
+WEIGHTS_ORDER = ('Порядок шести весов: отклонение тележки от цели x − x_цели, скорость тележки, '
+                 'отклонение длины троса l − l_цели, скорость лебёдки, угол отклонения груза, '
+                 'угловая скорость груза.')
+VIOLATION_NAMES = {'cart speed': 'превышена скорость тележки', 'cable length': 'трос вышел за пределы длины'}
+KIND_NAMES = {'nominal': 'обычные условия', 'heavy': 'тяжёлый груз',
+              'step_gust': 'резкий порыв ветра (ступенька)', 'double_gust': 'два порыва ветра подряд'}
 
 
 def _cell(col: str, x) -> str:
     if x == '' or x is None:
-        return ''
+        return '—'                                       # у ПД нет настроек обучения
     if col == 'timesteps':
-        return f'{x / 1e6:g}M' if x >= 1e6 else f'{x / 1e3:g}k'
+        return f'{int(x):,}'.replace(',', ' ')           # 3 000 000
     if col == 'success_rate':
         return f'{x:.0%}'
     if col in ('settle_median', 'settle_p90'):
-        return '—' if x != x else f'{x:.1f} с'          # x != x — так проверяют nan
-    if col in ('sway_mean_deg', 'pos_err_median'):
-        return f'{x:.3f}' if x < 1 else f'{x:.2f}'
+        return 'не успокоился' if x != x else f'{x:.1f} с'   # x != x — так проверяют nan
+    if col == 'sway_mean_deg':
+        return f'{x:.3f}°' if x < 1 else f'{x:.2f}°'
+    if col == 'pos_err_median':
+        return f'{x:.3f} м' if x < 1 else f'{x:.2f} м'
     if col == 'return_mean':
         return f'{x:.1f}'
+    if col == 'log_std_init':
+        return f'{math.exp(x):.2f} (ln σ = {x:g})'
+    if col == 'random_start_prob':
+        return f'{x:.0%}'
+    if col == 'violations':
+        return ', '.join(f'{VIOLATION_NAMES.get(k, k)} — {v}' for k, v in x.items()) or 'нет'
     return _fmt(x)
 
 
 def format_table(rows: list[dict]) -> str:
-    """Markdown-таблица, выровненная по столбцам: читается в терминале и вставляется в отчёт."""
-    cells = [[HEADERS[c] for c in COLUMNS]] + [[_cell(c, r.get(c, '')) for c in COLUMNS] for r in rows]
-    widths = [max(len(row[i]) for row in cells) for i in range(len(COLUMNS))]
+    """Markdown-таблица: столбец на модель, строка на показатель. Читается в терминале и идёт в отчёт."""
+    metrics = [c for c in COLUMNS if c != 'name']
+    cells = [['показатель'] + [str(r['name']) for r in rows]]
+    cells += [[LABELS[c]] + [_cell(c, r.get(c, '')) for r in rows] for c in metrics]
+    widths = [max(len(row[i]) for row in cells) for i in range(len(cells[0]))]
 
     def line(row):
-        return '| ' + ' | '.join(v.ljust(w) if c in _TEXT else v.rjust(w)
-                                 for c, v, w in zip(COLUMNS, row, widths)) + ' |'
+        return '| ' + ' | '.join(v.ljust(w) if i == 0 else v.rjust(w)
+                                 for i, (v, w) in enumerate(zip(row, widths))) + ' |'
 
-    rule = '|' + '|'.join(('-' * (w + 2)) if c in _TEXT else ('-' * (w + 1) + ':')
-                          for c, w in zip(COLUMNS, widths)) + '|'
+    rule = '|' + '|'.join(('-' * (w + 2)) if i == 0 else ('-' * (w + 1) + ':')
+                          for i, w in enumerate(widths)) + '|'
     return '\n'.join([line(cells[0]), rule] + [line(r) for r in cells[1:]])
 
 
@@ -131,11 +159,13 @@ def main(argv=None) -> None:
 
     seeds = range(VALIDATION_SEEDS.start, VALIDATION_SEEDS.start + args.n)
     rows = validate(args.models, args.kind, seeds, with_pd=not args.no_pd)
-    print(f'\nВалидация: {args.kind}, {len(seeds)} сценариев (seed {seeds.start}–{seeds.stop - 1})\n')
+    print(f'\nПроверка на валидационных сценариях: {KIND_NAMES[args.kind]}, '
+          f'{len(seeds)} сценариев (seed {seeds.start}–{seeds.stop - 1})\n')
     print(format_table(rows))
+    print(f'\n{WEIGHTS_ORDER}')
     if args.csv:
         save_csv(rows, args.csv)
-        print(f'\nдописано в {args.csv}')
+        print(f'\nСтроки дописаны в журнал {args.csv}')
 
 
 if __name__ == '__main__':
