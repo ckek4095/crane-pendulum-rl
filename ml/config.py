@@ -37,16 +37,19 @@ class EnvConfig:
     reward_abs_weights: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)  # веса при |obs|: тяга к цели и вблизи неё
     action_weight: float = 0.01
     violation_penalty: float = 100.0
-    # бонус за удержание у цели: +goal_bonus в секунду, пока |x − x_T| < goal_pos_tol и |θ| < goal_theta_tol.
+    # бонус за удержание у цели: +goal_bonus в секунду, пока |x − x_T| < goal_pos_tol, |l − l_T| < goal_len_tol
+    # и |θ| < goal_theta_tol.
     # Допуски — те же, что в критерии успеха (evaluate.settling_time): награда поощряет ровно «успех».
     goal_bonus: float = 0.0
     goal_pos_tol: float = 0.1                    # м
+    goal_len_tol: float = 0.1                    # м: трос тоже должен выйти на заданную длину
     goal_theta_tol: float = math.radians(0.5)    # рад (0.5°)
-    # «колокол»: +bell_bonus · exp(−(Δx/bell_width_x)² − (θ/bell_width_theta)²) в секунду.
+    # «колокол»: +bell_bonus · exp(−(Δx/bell_width_x)² − (Δl/bell_width_l)² − (θ/bell_width_theta)²) в секунду.
     # Гладкий вариант бонуса: на цели — полный, в 0.5 м — 37%, в 1 м — 2%. Сигнал «подъедь ближе»
     # есть уже за полметра, а не только внутри допуска 0.1 м, как у goal_bonus.
     bell_bonus: float = 0.0
     bell_width_x: float = 0.5                    # м
+    bell_width_l: float = 0.5                    # м (появилось после try16: у try16 колокол был без троса)
     bell_width_theta: float = math.radians(1.0)  # рад (1°)
 
     @classmethod

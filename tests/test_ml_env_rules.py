@@ -144,11 +144,13 @@ def _bonus(obs_phys, cfg):
 
 def test_goal_bonus_inside_tolerance():
     cfg = EnvConfig(goal_bonus=2.0)
-    obs = [0.05, 0.3, 2.0, 0.1, np.radians(0.3), 0.01]       # x и θ в допуске; остальное не проверяется
+    obs = [0.05, 0.3, 0.05, 0.1, np.radians(0.3), 0.01]      # x, l и θ в допуске; скорости не проверяются
     assert _bonus(obs, cfg) == pytest.approx(cfg.control_dt * 2.0)   # «в секунду» → за шаг умножить на dt
 
 
 @pytest.mark.parametrize('obs', [
+    [0.0, 0, 0.15, 0, 0, 0],                       # трос на 0.15 м длиннее нужного
+    [0.0, 0, -0.15, 0, 0, 0],                      # или короче
     [0.15, 0, 0, 0, 0, 0],                         # тележка дальше 0.1 м
     [-0.15, 0, 0, 0, 0, 0],                        # с другой стороны — тоже (модуль!)
     [0.0, 0, 0, 0, np.radians(0.6), 0],            # груз качнулся больше 0.5°
@@ -181,9 +183,14 @@ def test_success_criterion_uses_the_same_tolerances():
     from ml.evaluate import settling_time
     cfg = EnvConfig()
     t = np.array([0.0, 1.0])
-    just_inside = np.array([[0.0] * 6, [cfg.goal_pos_tol * 0.99, 0, 0, 0, cfg.goal_theta_tol * 0.99, 0]])
-    just_outside = np.array([[0.0] * 6, [cfg.goal_pos_tol * 1.01, 0, 0, 0, 0, 0]])
-    assert np.isfinite(settling_time(t, just_inside)) and np.isnan(settling_time(t, just_outside))
+    inside = [cfg.goal_pos_tol * 0.99, 0, cfg.goal_len_tol * 0.99, 0, cfg.goal_theta_tol * 0.99, 0]
+    assert np.isfinite(settling_time(t, np.array([[0.0] * 6, inside])))
+    assert _bonus(inside, EnvConfig(goal_bonus=1.0)) > 0                       # бонус согласен с успехом
+    for i, tol in ((0, cfg.goal_pos_tol), (2, cfg.goal_len_tol), (4, cfg.goal_theta_tol)):
+        outside = list(inside)
+        outside[i] = tol * 1.01
+        assert np.isnan(settling_time(t, np.array([[0.0] * 6, outside])))
+        assert _bonus(outside, EnvConfig(goal_bonus=1.0)) == 0.0               # и тут тоже согласен
 
 
 def test_step_bonus_uses_physical_observation():
@@ -202,7 +209,7 @@ def test_step_bonus_uses_physical_observation():
 
 
 # ---------------------------------------------------------------- «колокол»
-# bell_bonus(obs_phys, cfg) = control_dt · bell_bonus · exp(−(Δx/bell_width_x)² − (θ/bell_width_theta)²)
+# bell_bonus(obs_phys, cfg) = control_dt · bell_bonus · exp(−(Δx/w_x)² − (Δl/w_l)² − (θ/w_θ)²)
 
 def _bell(obs_phys, cfg):
     from ml.env import bell_bonus
@@ -220,13 +227,16 @@ def test_bell_one_width_away_is_e_to_minus_one():
     assert _bell([cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))
     assert _bell([-cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))   # симметрично
     assert _bell([0, 0, 0, 0, cfg.bell_width_theta, 0], cfg) == pytest.approx(full * np.exp(-1))
+    assert _bell([0, 0, cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))      # трос
+    assert _bell([0, 0, -cfg.bell_width_l, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))
     both = [cfg.bell_width_x, 0, 0, 0, cfg.bell_width_theta, 0]
     assert _bell(both, cfg) == pytest.approx(full * np.exp(-2))                                  # показатели складываются
 
 
 def test_bell_ignores_other_observations():
     cfg = EnvConfig(bell_bonus=1.0)
-    assert _bell([0.2, 2.0, -3.0, 0.5, 0.0, 0.3], cfg) == pytest.approx(_bell([0.2, 0, 0, 0, 0, 0], cfg))
+    # скорости (элементы 1, 3, 5) в колокол не входят
+    assert _bell([0.2, 2.0, 0.3, 0.5, 0.004, 0.3], cfg) == pytest.approx(_bell([0.2, 0, 0.3, 0, 0.004, 0], cfg))
 
 
 def test_bell_is_smooth_and_grows_towards_target():

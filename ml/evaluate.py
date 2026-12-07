@@ -72,14 +72,17 @@ class PDAdapter:
 # ---------------------------------------------------------------- метрики
 
 def settling_time(t, obs, pos_tol: float = EnvConfig.goal_pos_tol,
-                  theta_tol: float = EnvConfig.goal_theta_tol) -> float:
-    """Первый момент, начиная с которого ДО КОНЦА |x − x_T| < pos_tol и |θ| < theta_tol.
+                  theta_tol: float = EnvConfig.goal_theta_tol,
+                  len_tol: float = EnvConfig.goal_len_tol) -> float:
+    """Первый момент, начиная с которого ДО КОНЦА |x − x_T| < pos_tol, |l − l_T| < len_tol и |θ| < theta_tol.
+
+    Трос добавлен в критерий после try16: тот ставил тележку точно, а трос оставлял на 1 м от цели.
 
     nan, если в конце эпизода условие не выполнено (так и не успокоился).
     Допуски по умолчанию — из EnvConfig, те же, что у бонуса за удержание у цели.
     """
     t, obs = np.asarray(t), np.asarray(obs)
-    ok = (np.abs(obs[:, 0]) < pos_tol) & (np.abs(obs[:, 4]) < theta_tol)
+    ok = (np.abs(obs[:, 0]) < pos_tol) & (np.abs(obs[:, 2]) < len_tol) & (np.abs(obs[:, 4]) < theta_tol)
     if not ok[-1]:
         return float('nan')
     bad = np.flatnonzero(~ok)                # индексы моментов, где условие нарушено
@@ -107,6 +110,7 @@ class EpisodeResult:
     settle_time: float          # с; nan, если не успокоился или авария
     residual_sway: float        # рад
     final_pos_error: float      # м
+    final_len_error: float      # м: |l − l_T| в конце
     success: bool               # без аварии и успокоился
 
 
@@ -134,6 +138,7 @@ def run_episode(controller: Controller, scenario: Scenario, cfg: EnvConfig = Env
         scenario=scenario, t=t, obs=obs, actions=np.array(actions), episode_return=total,
         terminated=bool(terminated), violation=info['violation'], settle_time=settle,
         residual_sway=residual_sway(t, obs), final_pos_error=float(abs(obs[-1, 0])),
+        final_len_error=float(abs(obs[-1, 2])),
         success=bool(not terminated and np.isfinite(settle)),
     )
 
@@ -161,6 +166,7 @@ def summarize(results: list[EpisodeResult]) -> dict:
         'settle_p90': float(np.percentile(settle, 90)) if settle.size else nan,
         'sway_mean_deg': float(np.degrees(sway.mean())) if sway.size else nan,
         'pos_err_median': float(np.median([r.final_pos_error for r in results])),
+        'len_err_median': float(np.median([r.final_len_error for r in results])),
         'return_mean': float(np.mean([r.episode_return for r in results])),
         'violations': dict(Counter(r.violation for r in results if r.violation)),
     }

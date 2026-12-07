@@ -22,7 +22,7 @@ from ml.evaluate import PDAdapter, VALIDATION_SEEDS, evaluate, make_scenarios, s
 
 COLUMNS = ('name', 'timesteps', 'reward_weights', 'reward_abs_weights', 'action_weight',
            'violation_penalty', 'goal_bonus', 'bell_bonus', 'random_start_prob', 'log_std_init', 'learning_rate', 'success_rate', 'settle_median', 'settle_p90', 'sway_mean_deg',
-           'pos_err_median', 'return_mean', 'violations')
+           'pos_err_median', 'len_err_median', 'return_mean', 'violations')
 
 
 def _fmt(x) -> str:
@@ -76,11 +76,12 @@ LABELS = {
     'random_start_prob': 'доля обучающих эпизодов со случайным стартом',
     'log_std_init': 'начальный шум исследования σ',
     'learning_rate': 'шаг обучения (learning rate)',
-    'success_rate': 'успешных эпизодов (доехал и успокоился)',
+    'success_rate': 'успешных эпизодов (доехал, выставил трос, успокоился)',
     'settle_median': 'время успокоения, медиана по успешным',
     'settle_p90': 'время успокоения, за которое успокоились 90% успешных',
     'sway_mean_deg': 'качка груза за последние 5 с, в среднем',
     'pos_err_median': 'ошибка по x в конце эпизода, медиана',
+    'len_err_median': 'ошибка длины троса в конце эпизода, медиана',
     'return_mean': 'средняя сумма наград (общие веса; ближе к нулю — лучше)',
     'violations': 'аварии: причина — сколько раз',
 }
@@ -103,7 +104,7 @@ def _cell(col: str, x) -> str:
         return 'не успокоился' if x != x else f'{x:.1f} с'   # x != x — так проверяют nan
     if col == 'sway_mean_deg':
         return f'{x:.3f}°' if x < 1 else f'{x:.2f}°'
-    if col == 'pos_err_median':
+    if col in ('pos_err_median', 'len_err_median'):
         return f'{x:.3f} м' if x < 1 else f'{x:.2f} м'
     if col == 'return_mean':
         return f'{x:.1f}'

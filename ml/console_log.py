@@ -28,8 +28,9 @@ LABELS = {
     'rollout/ep_len_mean': 'длина эпизода, шагов (800 = все 40 с без аварии)',
     'rollout/ep_rew_mean': 'сумма наград за эпизод (чем ближе к нулю, тем лучше)',
 
-    'snapshot/success_rate': 'доля успешных эпизодов (доехал и успокоился)',
+    'snapshot/success_rate': 'доля успешных эпизодов (доехал, выставил трос, успокоился)',
     'snapshot/pos_err_median': 'ошибка по x в конце эпизода, медиана',
+    'snapshot/len_err_median': 'ошибка длины троса в конце эпизода, медиана',
     'snapshot/best_step': 'на каком шаге был лучший снимок',
 
     'train/learning_rate': 'шаг обучения (learning rate)',
@@ -49,7 +50,7 @@ LABELS = {
 def _value(key: str, v) -> str:
     if key == 'snapshot/success_rate':
         return f'{v:.0%}'
-    if key == 'snapshot/pos_err_median':
+    if key in ('snapshot/pos_err_median', 'snapshot/len_err_median'):
         return f'{v:.2f} м'
     if key == 'time/time_elapsed':
         m, s = divmod(int(v), 60)

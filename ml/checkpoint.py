@@ -29,7 +29,7 @@ from ml.env import normalize_obs, to_physical_action
 from ml.evaluate import evaluate, make_scenarios, summarize
 
 SELECTION_SEEDS = range(3000, 3020)
-SNAPSHOT_COLUMNS = ('timesteps', 'success_rate', 'pos_err_median', 'settle_median',
+SNAPSHOT_COLUMNS = ('timesteps', 'success_rate', 'pos_err_median', 'len_err_median', 'settle_median',
                     'sway_mean_deg', 'return_mean', 'crashes', 'is_best')
 
 
@@ -48,12 +48,12 @@ class ModelController:
 
 
 def snapshot_key(summary: dict) -> tuple:
-    """Чем больше, тем лучше: сначала доля успехов, при равенстве — меньшая ошибка Δx.
+    """Чем больше, тем лучше: сначала доля успехов, при равенстве — меньшая ошибка (x плюс длина троса).
 
     Кортежи Python сравнивает по очереди: (0.10, −0.9) > (0.05, −0.1), потому что 0.10 > 0.05,
     и второе число уже не смотрится. Так «чаще доезжает» всегда важнее «чуть ближе встал».
     """
-    return (summary['success_rate'], -summary['pos_err_median'])
+    return (summary['success_rate'], -(summary['pos_err_median'] + summary.get('len_err_median', 0.0)))
 
 
 class BestSnapshot(BaseCallback):
@@ -101,6 +101,7 @@ class BestSnapshot(BaseCallback):
 
         self.logger.record('snapshot/success_rate', s['success_rate'])
         self.logger.record('snapshot/pos_err_median', s['pos_err_median'])
+        self.logger.record('snapshot/len_err_median', s['len_err_median'])
         self.logger.record('snapshot/best_step', self.best_step)
         self._append_row({**s, 'timesteps': self.num_timesteps,
                           'crashes': sum(s['violations'].values()), 'is_best': int(is_best)})
@@ -112,7 +113,8 @@ class BestSnapshot(BaseCallback):
         meta = {**self.meta, 'timesteps': self.num_timesteps,
                 'integrator': self.cfg.integrator, 'sim_dt': self.cfg.sim_dt,
                 'selection': {'seeds': [self.seeds[0], self.seeds[-1]],
-                              'success_rate': s['success_rate'], 'pos_err_median': s['pos_err_median']},
+                              'success_rate': s['success_rate'], 'pos_err_median': s['pos_err_median'],
+                              'len_err_median': s['len_err_median']},
                 'cfg': dataclasses.asdict(self.cfg)}
         (best / 'meta.json').write_text(json.dumps(meta, indent=2, ensure_ascii=False))
 

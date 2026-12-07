@@ -71,9 +71,11 @@ def main(argv=None) -> None:
     print(f'  штраф за модуль отклонения:   {_weights(cfg.reward_abs_weights)}')
     print(f'  штраф за величину команды:    {cfg.action_weight:g}')
     print(f'  бонус за удержание у цели:    {cfg.goal_bonus:g} в секунду '
-          f'(пока ошибка по x < {cfg.goal_pos_tol:g} м и угол < {math.degrees(cfg.goal_theta_tol):g}°)')
+          f'(пока ошибки по x < {cfg.goal_pos_tol:g} м, по тросу < {cfg.goal_len_tol:g} м '
+          f'и угол < {math.degrees(cfg.goal_theta_tol):g}°)')
     print(f'  колокол:                      {cfg.bell_bonus:g} в секунду на цели '
-          f'(ширина {cfg.bell_width_x:g} м по x и {math.degrees(cfg.bell_width_theta):g}° по углу)')
+          f'(ширина {cfg.bell_width_x:g} м по x, {cfg.bell_width_l:g} м по тросу, '
+          f'{math.degrees(cfg.bell_width_theta):g}° по углу)')
     print(f'  нормировка наблюдений:        {_weights(cfg.obs_scale)}')
     print('  (порядок шести весов: отклонение тележки от цели, скорость тележки, отклонение длины троса,')
     print('   скорость лебёдки, угол отклонения груза, угловая скорость груза)')

@@ -21,6 +21,15 @@ def test_settling_time_synthetic():
     assert np.isnan(settling_time(t, obs))
 
 
+def test_settling_time_requires_cable_length():
+    t = np.linspace(0, 10, 201)
+    obs = np.zeros((201, 6))
+    obs[:, 2] = 0.5                              # тележка и груз на месте, а трос на 0.5 м длиннее нужного
+    assert np.isnan(settling_time(t, obs))
+    obs[t >= 6, 2] = 0.0                         # к 6 с трос вышел на нужную длину
+    assert settling_time(t, obs) == pytest.approx(6.0, abs=0.05)
+
+
 def test_residual_sway():
     t = np.linspace(0, 10, 201)
     obs = np.zeros((201, 6))

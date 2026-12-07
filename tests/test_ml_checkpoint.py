@@ -24,6 +24,8 @@ def test_success_beats_position_error():
     assert snapshot_key(rare_success) > snapshot_key(close_but_never)
     closer = {'success_rate': 0.10, 'pos_err_median': 0.5}
     assert snapshot_key(closer) > snapshot_key(rare_success)      # при равном успехе — кто ближе
+    rope_off = {'success_rate': 0.10, 'pos_err_median': 0.5, 'len_err_median': 1.0}
+    assert snapshot_key(closer) > snapshot_key(rope_off)          # и трос тоже считается
 
 
 @pytest.fixture(scope='module')

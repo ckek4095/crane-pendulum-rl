@@ -54,14 +54,14 @@ def reward(obs, a, cfg):
     return float(-cfg.control_dt * (state_penalty + abs_penalty + action_penalty))
 
 def goal_bonus(obs_phys, cfg):
-    if abs(obs_phys[0]) < cfg.goal_pos_tol and abs(obs_phys[4]) < cfg.goal_theta_tol:
+    if abs(obs_phys[0]) < cfg.goal_pos_tol and abs(obs_phys[4]) < cfg.goal_theta_tol and abs(obs_phys[2]) < cfg.goal_len_tol:
         return cfg.control_dt * cfg.goal_bonus
     else:
         return 0.0
 
 def bell_bonus(obs_phys, cfg):
-    """«Колокол»: dt · b · exp(−(Δx/ширина_x)² − (θ/ширина_θ)²). Максимум на цели, плавно спадает."""
-    return cfg.control_dt * cfg.bell_bonus * np.exp(-(obs_phys[0]/cfg.bell_width_x)**2 - (obs_phys[4]/cfg.bell_width_theta)**2)
+    """«Колокол»: dt · b · exp(−(Δx/w_x)² − (Δl/w_l)² − (θ/w_θ)²). Максимум на цели, плавно спадает."""
+    return cfg.control_dt * cfg.bell_bonus * np.exp(-(obs_phys[0]/cfg.bell_width_x)**2 - (obs_phys[4]/cfg.bell_width_theta)**2 - (obs_phys[2] / cfg.bell_width_l)**2)
 
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:
