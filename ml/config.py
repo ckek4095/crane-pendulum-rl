@@ -42,6 +42,12 @@ class EnvConfig:
     goal_bonus: float = 0.0
     goal_pos_tol: float = 0.1                    # м
     goal_theta_tol: float = math.radians(0.5)    # рад (0.5°)
+    # «колокол»: +bell_bonus · exp(−(Δx/bell_width_x)² − (θ/bell_width_theta)²) в секунду.
+    # Гладкий вариант бонуса: на цели — полный, в 0.5 м — 37%, в 1 м — 2%. Сигнал «подъедь ближе»
+    # есть уже за полметра, а не только внутри допуска 0.1 м, как у goal_bonus.
+    bell_bonus: float = 0.0
+    bell_width_x: float = 0.5                    # м
+    bell_width_theta: float = math.radians(1.0)  # рад (1°)
 
     @classmethod
     def from_dict(cls, d: dict) -> EnvConfig:

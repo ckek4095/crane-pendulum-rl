@@ -113,3 +113,9 @@ def test_cli_goal_bonus(tmp_path):
     main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'g'), '--goal-bonus', '1'])
     cfg = EnvConfig.from_dict(json.loads((tmp_path / 'g' / 'meta.json').read_text())['cfg'])
     assert cfg.goal_bonus == 1.0
+
+
+def test_cli_bell_bonus(tmp_path):
+    main(['--timesteps', '2048', '--n-envs', '1', '--out', str(tmp_path / 'b'), '--bell-bonus', '1'])
+    cfg = EnvConfig.from_dict(json.loads((tmp_path / 'b' / 'meta.json').read_text())['cfg'])
+    assert cfg.bell_bonus == 1.0

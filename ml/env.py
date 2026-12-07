@@ -59,6 +59,10 @@ def goal_bonus(obs_phys, cfg):
     else:
         return 0.0
 
+def bell_bonus(obs_phys, cfg):
+    """«Колокол»: dt · b · exp(−(Δx/ширина_x)² − (θ/ширина_θ)²). Максимум на цели, плавно спадает."""
+    return cfg.control_dt * cfg.bell_bonus * np.exp(-(obs_phys[0]/cfg.bell_width_x)**2 - (obs_phys[4]/cfg.bell_width_theta)**2)
+
 
 def to_physical_action(a: np.ndarray, cfg: EnvConfig) -> np.ndarray:
     """Действие нейросети (два числа в [-1, 1]) → (Fx в Н, ul в м/с²).
@@ -156,7 +160,7 @@ class CraneEnv(gym.Env):
 
         obs, info = self._observe()
         obs_phys = info['obs_phys']
-        r = reward(obs, np.clip(action, -1, 1), cfg) + goal_bonus(obs_phys, cfg)
+        r = reward(obs, np.clip(action, -1, 1), cfg) + goal_bonus(obs_phys, cfg) + bell_bonus(obs_phys, cfg)
         if terminated:
             r = r - self.cfg.violation_penalty
         info['violation'] = violation

@@ -199,3 +199,53 @@ def test_step_bonus_uses_physical_observation():
         env.reset(options={'scenario': s})
         rs.append(env.step(np.zeros(2))[1])
     assert rs[1] == rs[0]
+
+
+# ---------------------------------------------------------------- «колокол»
+# bell_bonus(obs_phys, cfg) = control_dt · bell_bonus · exp(−(Δx/bell_width_x)² − (θ/bell_width_theta)²)
+
+def _bell(obs_phys, cfg):
+    from ml.env import bell_bonus
+    return bell_bonus(np.asarray(obs_phys, dtype=float), cfg)
+
+
+def test_bell_is_full_at_target():
+    cfg = EnvConfig(bell_bonus=2.0)
+    assert _bell(np.zeros(6), cfg) == pytest.approx(cfg.control_dt * 2.0)
+
+
+def test_bell_one_width_away_is_e_to_minus_one():
+    cfg = EnvConfig(bell_bonus=1.0)
+    full = cfg.control_dt
+    assert _bell([cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))
+    assert _bell([-cfg.bell_width_x, 0, 0, 0, 0, 0], cfg) == pytest.approx(full * np.exp(-1))   # симметрично
+    assert _bell([0, 0, 0, 0, cfg.bell_width_theta, 0], cfg) == pytest.approx(full * np.exp(-1))
+    both = [cfg.bell_width_x, 0, 0, 0, cfg.bell_width_theta, 0]
+    assert _bell(both, cfg) == pytest.approx(full * np.exp(-2))                                  # показатели складываются
+
+
+def test_bell_ignores_other_observations():
+    cfg = EnvConfig(bell_bonus=1.0)
+    assert _bell([0.2, 2.0, -3.0, 0.5, 0.0, 0.3], cfg) == pytest.approx(_bell([0.2, 0, 0, 0, 0, 0], cfg))
+
+
+def test_bell_is_smooth_and_grows_towards_target():
+    cfg = EnvConfig(bell_bonus=1.0)
+    values = [_bell([x, 0, 0, 0, 0, 0], cfg) for x in (2.0, 1.0, 0.5, 0.3, 0.1, 0.0)]
+    assert all(a < b for a, b in zip(values, values[1:]))       # ближе — больше, без скачков-ступенек
+    assert values[0] > 0                                         # и даже в 2 м не ровно ноль
+
+
+def test_bell_is_off_by_default():
+    assert _bell(np.zeros(6), EnvConfig()) == 0.0
+
+
+def test_step_adds_bell_from_physical_observation():
+    """Тележка в 0.5 м от цели: бонус за шаг ровно dt · b · e⁻¹ (в нормированных числах был бы почти полный)."""
+    s = Scenario(mass=1e4, x_target=0.5, l0=10.0, l_target=10.0, gust=None)
+    rs = []
+    for b in (0.0, 1.0):
+        env = CraneEnv(EnvConfig(bell_bonus=b))
+        env.reset(options={'scenario': s})
+        rs.append(env.step(np.zeros(2))[1])
+    assert rs[1] - rs[0] == pytest.approx(EnvConfig().control_dt * np.exp(-1), rel=1e-3)
