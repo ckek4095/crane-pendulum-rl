@@ -137,7 +137,7 @@ def format_summary(agg: list[dict]) -> str:
         for a in (x for x in agg if x['condition'] == condition):
             parts.append('| ' + ' | '.join([
                 a['group'] + (f' (×{a["models"]})' if a['models'] > 1 else ''),
-                _pm(a['success_rate'] * 100, a['success_rate_std'] * 100, '{:.0f}', '%'),
+                _pm(a['success_rate'] * 100, a['success_rate_std'] * 100, '{:.1f}', '%'),
                 _pm(a['settle_median'], a['settle_median_std'], '{:.1f}', ' с'),
                 _pm(a['pos_err_median'], a['pos_err_median_std'], '{:.3f}', ' м'),
                 _pm(a['len_err_median'], a['len_err_median_std'], '{:.3f}', ' м'),
