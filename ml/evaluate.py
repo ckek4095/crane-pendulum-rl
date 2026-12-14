@@ -45,19 +45,23 @@ class PDAdapter:
     """ПД напарника (control/pd.py) под наш протокол.
 
     ПД зависит от сценария (масса груза и целевая длина троса входят в коэффициенты),
-    поэтому он создаётся заново в каждом reset. Пределы привода передаются ему те же,
+    поэтому он создаётся заново в каждом reset. load_mass=None — ПД знает настоящую массу
+    (нечестное преимущество: PPO массу не знает); load_mass=10000 — номинальная масса,
+    как задумано в README напарника. Пределы привода передаются ему те же,
     что проверяет среда, чтобы он сам себя ограничивал, а не врезался в них.
     """
 
-    def __init__(self, cfg: EnvConfig = EnvConfig(), **pd_kwargs):
+    def __init__(self, cfg: EnvConfig = EnvConfig(), load_mass: float | None = None, **pd_kwargs):
         self.cfg = cfg
+        self.load_mass = load_mass        # None — ПД знает настоящую массу груза; число — считает массу такой
         self.pd_kwargs = pd_kwargs
         self.pd: PDController | None = None
 
     def reset(self, scenario: Scenario) -> None:
         cfg = self.cfg
         params = CraneParams(
-            cart_mass=cfg.cart_mass, load_mass=scenario.mass, length=scenario.l_target,
+            cart_mass=cfg.cart_mass, length=scenario.l_target,
+            load_mass=scenario.mass if self.load_mass is None else self.load_mass,
             gravity=cfg.gravity, max_force=cfg.f_max, max_cart_speed=cfg.v_max,
             max_hoist_speed=cfg.hoist_speed_max, max_hoist_acceleration=cfg.hoist_acc_max,
             min_length=cfg.l_min, max_length=cfg.l_max,

@@ -1,0 +1,14 @@
+{
+  "RK4, шаг 0.01 с": {
+    "train_steps": 200000,
+    "train_seconds": 54.5975947920233,
+    "minutes_for_3M": 13.649398698005827,
+    "physics_steps_per_second": 5294.311020368066
+  },
+  "Эйлер, шаг 0.05 с": {
+    "train_steps": 200000,
+    "train_seconds": 15.139388625044376,
+    "minutes_for_3M": 3.784847156261094,
+    "physics_steps_per_second": 41359.984979710964
+  }
+}
